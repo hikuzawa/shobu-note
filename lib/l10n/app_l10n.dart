@@ -78,15 +78,20 @@ class AppL10n {
   String get venueLabel => isEn ? 'Venue / Location' : '会場・店舗';
   String get searchNearby => isEn ? 'Nearby GPS' : '現在地から検索';
   String get searchingNearby => isEn ? 'Searching...' : '検索中...';
-  String get venueHint => isEn ? 'Enter venue or tap suggestion' : '会場名を入力または候補をタップ';
+  String get venueHint => isEn ? 'Venue name' : '会場名を入力';
   String get memoLabel => isEn ? 'Memo' : 'メモ';
   String get memoHint =>
-      isEn ? 'Notes, table feel, race conditions...' : '狙い台の根拠、展開メモ、振り返りなど';
+      isEn ? 'Notes, strategy, reflections...' : '狙い台や展開メモなど';
+  String get doneLabel => isEn ? 'Done' : '完了';
   String get addPhoto => isEn ? '+ Add Photo' : '+ 写真を追加';
   String get durationHours => isEn ? 'Hours' : '稼働時間 (h)';
   String get catalogUpdatedBadge => isEn ? 'Catalog synced' : '最新リスト対応';
 
   // Mahjong
+  String get mahjongNetLabel => isEn ? 'Session Net' : '今日の収支';
+  String get mahjongNetHelper => isEn
+      ? 'Enter total directly or apply from opponent breakdown'
+      : '合計を直接入力、または下の相手別内訳から反映';
   String get mahjongOpponentsTitle =>
       isEn ? 'Opponent Breakdown' : '対戦相手ごとの収支内訳';
   String get addOpponent => isEn ? '+ Opponent' : '+ 相手を追加';
@@ -136,16 +141,24 @@ class AppL10n {
       isEn ? 'Update Machine & Racer List' : '最新機種・選手リストを更新';
   String get csvExportLabel => isEn ? 'Export CSV Backup' : 'CSV バックアップ書き出し';
   String get csvImportLabel => isEn ? 'Restore from CSV' : 'CSV から復元';
+  String get rateAppLabel => isEn ? 'Rate PlayLedger' : 'アプリをレビューして応援する';
+  String get reviewDialogTitle =>
+      isEn ? 'Enjoying PlayLedger?' : '「勝負ノート」のご利用ありがとうございます';
+  String get reviewDialogBody => isEn
+      ? 'If you find it helpful, would you mind leaving a rating or review on the App Store?'
+      : 'よろしければ App Store で評価・レビューをお聞かせください。';
+  String get reviewNow => isEn ? 'Rate Now' : 'レビューする';
+  String get reviewLater => isEn ? 'Later' : 'あとで';
   String get proTitle =>
       isEn ? 'PlayLedger Pro (One-Time)' : '勝負ノート Pro（買い切り）';
   String get proUnlockedTitle =>
       isEn ? 'PlayLedger Pro Active' : '勝負ノート Pro 利用中';
   String get proBenefitLine1 => isEn
-      ? '• Ad-free / CSV backup export / Photo attachments'
-      : '・広告非表示 / CSVバックアップ / 写真添付';
+      ? '• Remove all banner & full-screen video ads'
+      : '・バナー・全画面動画広告をすべて永久非表示';
   String get proBenefitLine2 => isEn
-      ? '• Face ID App Lock / Detailed rankings'
-      : '・Face ID ロック / 詳細ランキング分析';
+      ? '• CSV backup export & restore'
+      : '・CSV バックアップ書き出し＆復元に対応';
   String get restorePurchase => isEn ? 'Restore Purchases' : '購入を復元する';
   String get unlockNow => isEn ? 'Unlock' : 'ロック解除';
   String get lockedSubtitle =>

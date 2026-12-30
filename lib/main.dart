@@ -14,6 +14,7 @@ import 'services/catalog_service.dart';
 import 'services/native_bridge.dart';
 import 'services/pro_controller.dart';
 import 'services/record_store.dart';
+import 'services/review_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/lock_overlay.dart';
 
@@ -137,12 +138,25 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   }
 
   Future<void> _openEntry(PlayRecord? existing) async {
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => EntrySheet(existing: existing),
     );
+    if (saved == true && mounted) {
+      final pro = context.read<ProController>();
+      final store = context.read<RecordStore>();
+      final l10n = AppL10n.of(context, overrideCode: store.localeCode);
+      final shownAd = await AdService.maybeShowAfterSave(
+        isPro: pro.isPro,
+        enabled: widget.enableAds,
+      );
+      final shouldAskReview = await ReviewService.recordSaveAndCheckPrompt();
+      if (shouldAskReview && !shownAd && mounted) {
+        await ReviewService.showReviewDialogIfEligible(context, l10n);
+      }
+    }
   }
 
   void _toggleLightDark() {
@@ -209,7 +223,17 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
             ),
             child: NavigationBar(
               selectedIndex: _tabIndex,
-              onDestinationSelected: (idx) => setState(() => _tabIndex = idx),
+              onDestinationSelected: (idx) {
+                final switchingToAnalytics = idx == 2 && _tabIndex != 2;
+                setState(() => _tabIndex = idx);
+                if (switchingToAnalytics) {
+                  final pro = context.read<ProController>();
+                  AdService.maybeShowOnAnalyticsTab(
+                    isPro: pro.isPro,
+                    enabled: widget.enableAds,
+                  );
+                }
+              },
               height: 62,
               destinations: [
                 NavigationDestination(

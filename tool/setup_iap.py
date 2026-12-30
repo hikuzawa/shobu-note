@@ -27,9 +27,9 @@ BUNDLE_ID = "com.hikuzawa.shobunote"
 PRODUCT_ID = "com.hikuzawa.shobunote.pro"
 REFERENCE_NAME = "勝負ノート Pro"
 JA_DISPLAY_NAME = "勝負ノート Pro"
-JA_DESCRIPTION = "広告を永久に非表示にし、CSV書き出し・復元、Face IDロック、写真添付を解放します。"
+JA_DESCRIPTION = "すべての広告を永久に非表示にし、CSVバックアップ書き出し・復元を利用できます。"
 EN_DISPLAY_NAME = "PlayLedger Pro"
-EN_DESCRIPTION = "Remove ads, unlock CSV backup, Face ID lock & photos."
+EN_DESCRIPTION = "Remove all ads permanently and unlock CSV backups."
 TARGET_JPY = 600
 SUPPORT_URL = "https://hikuzawa.github.io/shobu-note.html"
 

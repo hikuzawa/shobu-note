@@ -48,25 +48,28 @@ class HomeScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 92),
         children: [
-          // Single-line clean top bar (never wraps awkwardly)
+          // Single-line clean top bar (never wraps or truncates)
           Row(
             children: [
               Icon(Icons.menu_book_rounded, size: 22, color: c.primary),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  l10n.appTitle,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: c.textPrimary,
+              const SizedBox(width: 6),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l10n.appTitle,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: c.textPrimary,
+                    ),
                   ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               _MonthSelectorPill(
                 label: l10n.formatMonthHeader(selectedMonth),
                 onPrev: () => onChangeMonth(
@@ -76,7 +79,7 @@ class HomeScreen extends StatelessWidget {
                   DateTime(selectedMonth.year, selectedMonth.month + 1),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               IconButton(
                 onPressed: onToggleTheme,
                 tooltip: l10n.appearanceLabel,
@@ -605,12 +608,12 @@ class _MonthSelectorPill extends StatelessWidget {
             onTap: onPrev,
             borderRadius: BorderRadius.circular(999),
             child: Padding(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(3),
               child: Icon(Icons.chevron_left, size: 18, color: c.textSecondary),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
             child: Text(
               label,
               maxLines: 1,
@@ -626,7 +629,7 @@ class _MonthSelectorPill extends StatelessWidget {
             onTap: onNext,
             borderRadius: BorderRadius.circular(999),
             child: Padding(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(3),
               child: Icon(Icons.chevron_right, size: 18, color: c.textSecondary),
             ),
           ),

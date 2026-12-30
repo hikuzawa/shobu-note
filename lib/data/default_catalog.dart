@@ -146,6 +146,10 @@ class DefaultCatalog {
     VenuePreset(name: '飯塚オートレース場', category: GameCategory.autoRace, latitude: 33.6352, longitude: 130.6928),
     VenuePreset(name: '山陽オートレース場', category: GameCategory.autoRace, latitude: 34.0419, longitude: 131.1247),
     VenuePreset(name: 'ネット投票（AutoRace.JP）', category: GameCategory.autoRace, latitude: 0, longitude: 0, isOnline: true),
+
+    // Poker default presets
+    VenuePreset(name: 'オンラインポーカー', category: GameCategory.poker, latitude: 0, longitude: 0, isOnline: true),
+    VenuePreset(name: 'ホームゲーム', category: GameCategory.poker, latitude: 0, longitude: 0, isOnline: true),
   ];
 
   static const List<MachineCatalogItem> machines = [

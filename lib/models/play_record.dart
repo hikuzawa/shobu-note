@@ -78,11 +78,47 @@ extension GameCategoryX on GameCategory {
         GameCategory.keirin => isEnglish ? 'Velodrome' : '競輪場',
         GameCategory.autoRace => isEnglish ? 'Auto Race' : 'オートレース',
         GameCategory.mahjong => isEnglish ? 'Mahjong' : '雀荘',
-        GameCategory.poker => isEnglish ? 'Poker' : 'ポーカー',
+        GameCategory.poker => isEnglish ? 'Poker Room' : 'アミューズメントポーカー',
         GameCategory.sportsBetting => isEnglish ? 'Sports Bar' : 'スポーツバー',
         GameCategory.casino => isEnglish ? 'Casino' : 'カジノ',
         GameCategory.other => isEnglish ? 'Amusement' : 'アミューズメント',
       };
+
+  static const List<String> _pachinkoParlorPatterns = [
+    'パチンコ',
+    'パチスロ',
+    'スロット',
+    'マルハン',
+    'ダイナム',
+    'キコーナ',
+    'ホームラン',
+    'A-FLAG',
+    'ベガス',
+    'キング観光',
+    'ウイング',
+    'ゼント',
+    'ZENT',
+    'コンコルド',
+    'ラッキープラザ',
+    'ガイア',
+    'やすだ',
+    '楽園',
+    'エスパス',
+    'パーラー',
+  ];
+
+  /// Excludes pachinko/slot parlors from MapKit results when the active
+  /// category is NOT pachinko/slot (e.g. Poker, Mahjong, public racing).
+  bool isExcludedVenueName(String name) {
+    if (isPachinkoSlot) return false;
+    final upper = name.toUpperCase();
+    for (final pattern in _pachinkoParlorPatterns) {
+      if (upper.contains(pattern.toUpperCase())) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   List<String> betTypes({required bool isEnglish}) => switch (this) {
         GameCategory.horseRacing => isEnglish

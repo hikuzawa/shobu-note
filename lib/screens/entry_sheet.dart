@@ -10,7 +10,6 @@ import '../l10n/app_l10n.dart';
 import '../models/play_record.dart';
 import '../services/catalog_service.dart';
 import '../services/native_bridge.dart';
-import '../services/pro_controller.dart';
 import '../services/record_store.dart';
 import '../theme/app_theme.dart';
 import '../widgets/number_bet_picker.dart';
@@ -62,6 +61,8 @@ class _EntrySheetState extends State<EntrySheet> {
 
   final _investCtrl = TextEditingController();
   final _returnCtrl = TextEditingController();
+  final _mahjongNetCtrl = TextEditingController();
+  bool _mahjongIsPositive = true;
   final _venueCtrl = TextEditingController();
   final _durationCtrl = TextEditingController();
   final _memoCtrl = TextEditingController();
@@ -109,6 +110,12 @@ class _EntrySheetState extends State<EntrySheet> {
     if (ex != null) {
       if (ex.invest > 0) _investCtrl.text = ex.invest.toString();
       if (ex.returnAmount > 0) _returnCtrl.text = ex.returnAmount.toString();
+      if (ex.category.isMahjong) {
+        _mahjongIsPositive = ex.netProfit >= 0;
+        if (ex.netProfit != 0) {
+          _mahjongNetCtrl.text = ex.netProfit.abs().toString();
+        }
+      }
       _venueCtrl.text = ex.venue;
       if (ex.durationMinutes > 0) {
         _durationCtrl.text = (ex.durationMinutes / 60.0).toStringAsFixed(1);
@@ -141,6 +148,7 @@ class _EntrySheetState extends State<EntrySheet> {
   void dispose() {
     _investCtrl.dispose();
     _returnCtrl.dispose();
+    _mahjongNetCtrl.dispose();
     _venueCtrl.dispose();
     _durationCtrl.dispose();
     _memoCtrl.dispose();
@@ -162,8 +170,20 @@ class _EntrySheetState extends State<EntrySheet> {
 
   int get _invest => _parseInt(_investCtrl);
   int get _returnAmt => _parseInt(_returnCtrl);
-  int get _net => _returnAmt - _invest;
   int get _tableFee => _parseInt(_tableFeeCtrl);
+  int get _net {
+    if (_category.isMahjong) {
+      if (_mahjongNetCtrl.text.trim().isNotEmpty) {
+        final absVal = _parseInt(_mahjongNetCtrl);
+        return _mahjongIsPositive ? absVal : -absVal;
+      }
+      if (_opponentRows.isNotEmpty || _tableFee > 0) {
+        return _mahjongOpponentsNet;
+      }
+      return 0;
+    }
+    return _returnAmt - _invest;
+  }
   int get _durationMinutes {
     final hours = double.tryParse(_durationCtrl.text.trim()) ?? 0;
     return hours > 0 ? (hours * 60).round() : 0;
@@ -217,6 +237,9 @@ class _EntrySheetState extends State<EntrySheet> {
       final seen = <String>{};
       final combined = <NearbyVenueOption>[];
       for (final item in [...mapKitHits, ...presets]) {
+        if (!item.isOnline && _category.isExcludedVenueName(item.name)) {
+          continue;
+        }
         if (seen.add(item.name)) combined.add(item);
       }
       setState(() => _nearbyVenues = combined.take(8).toList());
@@ -226,19 +249,6 @@ class _EntrySheetState extends State<EntrySheet> {
   }
 
   Future<void> _pickPhoto(AppL10n l10n) async {
-    final isPro = context.read<ProController>().isPro;
-    if (!isPro) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l10n.isEn
-                ? 'Photo attachments are available in Pro.'
-                : '写真添付は「勝負ノート Pro」で解放されます。',
-          ),
-        ),
-      );
-      return;
-    }
     try {
       final picker = ImagePicker();
       final picked = await picker.pickImage(
@@ -285,13 +295,8 @@ class _EntrySheetState extends State<EntrySheet> {
   void _syncMahjongNetToTotals() {
     final calc = _mahjongOpponentsNet;
     setState(() {
-      if (calc >= 0) {
-        _investCtrl.text = _tableFee > 0 ? '$_tableFee' : '0';
-        _returnCtrl.text = '${calc + _tableFee}';
-      } else {
-        _investCtrl.text = '${calc.abs()}';
-        _returnCtrl.text = '0';
-      }
+      _mahjongIsPositive = calc >= 0;
+      _mahjongNetCtrl.text = calc.abs().toString();
     });
   }
 
@@ -306,20 +311,15 @@ class _EntrySheetState extends State<EntrySheet> {
           ),
     ];
 
-    // If user filled Mahjong opponent breakdown without touching invest/return,
-    // automatically reflect calculated net so saving never drops the total.
     var invest = _invest;
     var returnAmt = _returnAmt;
-    if (_category.isMahjong &&
-        opponents.isNotEmpty &&
-        invest == 0 &&
-        returnAmt == 0) {
-      final calc = opponents.fold<int>(0, (s, o) => s + o.netAmount) - _tableFee;
-      if (calc >= 0) {
+    if (_category.isMahjong) {
+      final net = _net;
+      if (net >= 0) {
         invest = _tableFee;
-        returnAmt = calc + _tableFee;
+        returnAmt = net + _tableFee;
       } else {
-        invest = calc.abs();
+        invest = net.abs();
         returnAmt = 0;
       }
     }
@@ -357,7 +357,7 @@ class _EntrySheetState extends State<EntrySheet> {
     );
 
     await store.addOrUpdateRecord(rec);
-    if (mounted) Navigator.pop(context);
+    if (mounted) Navigator.pop(context, true);
   }
 
   Future<void> _delete() async {
@@ -382,22 +382,31 @@ class _EntrySheetState extends State<EntrySheet> {
     final historyVenues = store.recentVenues(category: _category, limit: 4);
     final activeCurrency = _category.isPoker ? _currency : store.defaultCurrency;
 
-    final roi = _invest > 0 ? (_returnAmt / _invest) * 100.0 : null;
+    final roi = _category.isMahjong
+        ? null
+        : (_invest > 0 ? (_returnAmt / _invest) * 100.0 : null);
     final hourly =
         _durationMinutes > 0 ? _net / (_durationMinutes / 60.0) : null;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final keyboardOpen = bottomInset > 0;
 
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.92,
-      minChildSize: 0.6,
-      maxChildSize: 0.96,
-      builder: (_, scrollController) => Container(
-        decoration: BoxDecoration(
-          color: c.background,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: Column(
-          children: [
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.92,
+          minChildSize: 0.6,
+          maxChildSize: 0.96,
+          builder: (_, scrollController) => Container(
+            decoration: BoxDecoration(
+              color: c.background,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            child: Column(
+              children: [
             // Drag handle + single-line header
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
@@ -479,6 +488,8 @@ class _EntrySheetState extends State<EntrySheet> {
             Expanded(
               child: ListView(
                 controller: scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                 children: [
                   // Category chips
@@ -493,8 +504,11 @@ class _EntrySheetState extends State<EntrySheet> {
                         final selected = cat == _category;
                         return InkWell(
                           onTap: () {
+                            if (cat == _category) return;
+                            FocusManager.instance.primaryFocus?.unfocus();
                             setState(() {
                               _category = cat;
+                              _venueCtrl.clear();
                               if (cat == GameCategory.pachinko) {
                                 _rate = '4パチ';
                               } else if (cat == GameCategory.slot) {
@@ -562,57 +576,118 @@ class _EntrySheetState extends State<EntrySheet> {
                             ),
                             const SizedBox(height: 10),
                           ],
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _investCtrl,
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (_) => setState(() {}),
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: [FontFeature.tabularFigures()],
-                                  ),
-                                  decoration: InputDecoration(
-                                    labelText: _category.isPoker
-                                        ? l10n.buyInLabel
-                                        : (_category.isPublicRacing
-                                            ? (l10n.isEn
-                                                ? 'Stake'
-                                                : '購入額（投資）')
-                                            : l10n.investLabel),
-                                    prefixText:
-                                        '${l10n.currencySymbol(activeCurrency)} ',
+                          if (_category.isMahjong) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _SegmentButton(
+                                    label: l10n.isEn ? '+ Win' : '+ プラス',
+                                    selected: _mahjongIsPositive,
+                                    onTap: () => setState(
+                                      () => _mahjongIsPositive = true,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: TextField(
-                                  controller: _returnCtrl,
-                                  keyboardType: TextInputType.number,
-                                  onChanged: (_) => setState(() {}),
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    fontFeatures: [FontFeature.tabularFigures()],
-                                  ),
-                                  decoration: InputDecoration(
-                                    labelText: _category.isPoker
-                                        ? l10n.cashOutLabel
-                                        : (_category.isPublicRacing
-                                            ? (l10n.isEn
-                                                ? 'Payout'
-                                                : '払戻額（回収）')
-                                            : l10n.returnLabel),
-                                    prefixText:
-                                        '${l10n.currencySymbol(activeCurrency)} ',
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _SegmentButton(
+                                    label: l10n.isEn ? '- Loss' : '- マイナス',
+                                    selected: !_mahjongIsPositive,
+                                    onTap: () => setState(
+                                      () => _mahjongIsPositive = false,
+                                    ),
                                   ),
                                 ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _mahjongNetCtrl,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.done,
+                              onChanged: (_) => setState(() {}),
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
-                            ],
-                          ),
+                              decoration: InputDecoration(
+                                labelText: l10n.mahjongNetLabel,
+                                hintText: '0',
+                                prefixText:
+                                    '${_mahjongIsPositive ? '+' : '-'}${l10n.currencySymbol(activeCurrency)} ',
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                l10n.mahjongNetHelper,
+                                maxLines: 2,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: c.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ] else
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _investCtrl,
+                                    keyboardType: TextInputType.number,
+                                    textInputAction: TextInputAction.done,
+                                    onChanged: (_) => setState(() {}),
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                    decoration: InputDecoration(
+                                      labelText: _category.isPoker
+                                          ? l10n.buyInLabel
+                                          : (_category.isPublicRacing
+                                              ? (l10n.isEn
+                                                  ? 'Stake'
+                                                  : '購入額（投資）')
+                                              : l10n.investLabel),
+                                      prefixText:
+                                          '${l10n.currencySymbol(activeCurrency)} ',
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _returnCtrl,
+                                    keyboardType: TextInputType.number,
+                                    textInputAction: TextInputAction.done,
+                                    onChanged: (_) => setState(() {}),
+                                    style: const TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                    decoration: InputDecoration(
+                                      labelText: _category.isPoker
+                                          ? l10n.cashOutLabel
+                                          : (_category.isPublicRacing
+                                              ? (l10n.isEn
+                                                  ? 'Payout'
+                                                  : '払戻額（回収）')
+                                              : l10n.returnLabel),
+                                      prefixText:
+                                          '${l10n.currencySymbol(activeCurrency)} ',
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           const SizedBox(height: 10),
                           Container(
                             width: double.infinity,
@@ -922,26 +997,62 @@ class _EntrySheetState extends State<EntrySheet> {
               ),
             ),
 
-            // Sticky bottom Save CTA
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: FilledButton(
-                    onPressed: _save,
-                    child: Text(
-                      l10n.saveEntry,
-                      maxLines: 1,
-                      softWrap: false,
+            // Keyboard accessory bar when keypad is visible, otherwise sticky Save CTA
+            if (keyboardOpen)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: c.card,
+                  border: Border(top: BorderSide(color: c.border)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const ValueKey('keyboard-done-btn'),
+                      onPressed: () =>
+                          FocusManager.instance.primaryFocus?.unfocus(),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: Text(
+                        l10n.doneLabel,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: c.primary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 50,
+                    child: FilledButton(
+                      onPressed: _save,
+                      child: Text(
+                        l10n.saveEntry,
+                        maxLines: 1,
+                        softWrap: false,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
+        ),
+      ),
         ),
       ),
     );
@@ -1018,9 +1129,10 @@ class _EntrySheetState extends State<EntrySheet> {
             const SizedBox(height: 8),
             TextField(
               controller: _machineCtrl,
+              textInputAction: TextInputAction.done,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: l10n.isEn ? 'Machine title...' : '機種名を入力（例: 北斗、ジャグラー）',
+                hintText: l10n.isEn ? 'Machine name' : '機種名を検索',
                 prefixIcon: const Icon(Icons.search, size: 19),
               ),
             ),
@@ -1182,6 +1294,7 @@ class _EntrySheetState extends State<EntrySheet> {
             TextField(
               controller: _tableFeeCtrl,
               keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: l10n.tableFeeLabel,
@@ -1273,57 +1386,109 @@ class _EntrySheetState extends State<EntrySheet> {
               ),
             ],
             const SizedBox(height: 12),
-            Text(
-              l10n.mahjongRanksLabel,
-              maxLines: 1,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: c.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
+            Row(
               children: [
-                for (var r = 1; r <= 4; r++)
-                  OutlinedButton(
-                    onPressed: () => setState(() => _ranks.add(r)),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      minimumSize: const Size(0, 32),
-                      side: BorderSide(color: c.border),
+                Expanded(
+                  child: Text(
+                    l10n.mahjongRanksLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: c.textSecondary,
+                    ),
+                  ),
+                ),
+                if (_ranks.isNotEmpty) ...[
+                  Text(
+                    l10n.isEn
+                        ? '${_ranks.length} games · avg ${(_ranks.reduce((a, b) => a + b) / _ranks.length).toStringAsFixed(2)}'
+                        : '全${_ranks.length}半荘・平均${(_ranks.reduce((a, b) => a + b) / _ranks.length).toStringAsFixed(2)}着',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: c.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  TextButton(
+                    key: const ValueKey('ranks-clear-btn'),
+                    onPressed: () => setState(_ranks.clear),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      minimumSize: const Size(0, 26),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     child: Text(
-                      l10n.isEn ? '+ #$r' : '+ $r位',
+                      l10n.isEn ? 'Clear' : 'クリア',
                       maxLines: 1,
                       softWrap: false,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: c.textPrimary,
+                        color: c.loss,
                       ),
                     ),
                   ),
-                if (_ranks.isNotEmpty)
-                  TextButton(
-                    onPressed: () => setState(() => _ranks.removeLast()),
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 32),
-                    ),
-                    child: Text(
-                      l10n.isEn
-                          ? 'Undo (${_ranks.join("-")})'
-                          : '戻す (${_ranks.join("-")})',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: TextStyle(fontSize: 11.5, color: c.textSecondary),
-                    ),
-                  ),
+                ],
               ],
             ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                for (var r = 1; r <= 4; r++) ...[
+                  if (r > 1) const SizedBox(width: 6),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _ranks.length >= 20
+                          ? null
+                          : () => setState(() => _ranks.add(r)),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 34),
+                        side: BorderSide(color: c.border),
+                      ),
+                      child: Text(
+                        l10n.isEn ? '#$r' : '$r位',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: c.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (_ranks.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (var i = 0; i < _ranks.length; i++)
+                    InputChip(
+                      label: Text(
+                        l10n.isEn
+                            ? 'G${i + 1}: #${_ranks[i]}'
+                            : '${i + 1}半荘: ${_ranks[i]}位',
+                        maxLines: 1,
+                        softWrap: false,
+                        style: const TextStyle(fontSize: 11.5),
+                      ),
+                      visualDensity: VisualDensity.compact,
+                      onDeleted: () => setState(() => _ranks.removeAt(i)),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -1357,9 +1522,10 @@ class _EntrySheetState extends State<EntrySheet> {
                 flex: 3,
                 child: TextField(
                   controller: row.nameCtrl,
+                  textInputAction: TextInputAction.done,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
-                    hintText: l10n.isEn ? 'Opponent name' : '相手の名前（例: 田中さん）',
+                    hintText: l10n.isEn ? 'Name' : '相手の名前',
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 8,
@@ -1398,6 +1564,7 @@ class _EntrySheetState extends State<EntrySheet> {
                 child: TextField(
                   controller: row.amountCtrl,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
                   onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     hintText: '0',

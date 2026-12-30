@@ -12,6 +12,7 @@ import 'package:shobu_note/services/catalog_service.dart';
 import 'package:shobu_note/services/csv_service.dart';
 import 'package:shobu_note/services/pro_controller.dart';
 import 'package:shobu_note/services/record_store.dart';
+import 'package:shobu_note/services/review_service.dart';
 
 void main() {
   setUp(() {
@@ -206,6 +207,68 @@ void main() {
       expect(venues.first.distanceKm, lessThan(1.0));
       expect(venues.last.isOnline, isTrue);
     });
+
+    test('filters pachinko parlors out for non-pachinko categories', () {
+      expect(GameCategory.poker.isExcludedVenueName('ホームラン 菰野店'), isTrue);
+      expect(GameCategory.poker.isExcludedVenueName('A-FLAG桑名店'), isTrue);
+      expect(GameCategory.poker.isExcludedVenueName('渋谷ポーカークラブ'), isFalse);
+      expect(GameCategory.pachinko.isExcludedVenueName('ホームラン 菰野店'), isFalse);
+      expect(GameCategory.slot.isExcludedVenueName('マルハン新宿東宝ビル店'), isFalse);
+    });
+
+    test('ReviewService.shouldPrompt follows periodic non-reviewed rules', () {
+      final base = DateTime(2026, 12, 1);
+      expect(
+        ReviewService.shouldPrompt(
+          hasReviewed: false,
+          totalSaves: 2,
+          savesAtLastPrompt: 0,
+          lastPromptAt: null,
+          now: base,
+        ),
+        isFalse,
+      );
+      expect(
+        ReviewService.shouldPrompt(
+          hasReviewed: false,
+          totalSaves: 3,
+          savesAtLastPrompt: 0,
+          lastPromptAt: null,
+          now: base,
+        ),
+        isTrue,
+      );
+      expect(
+        ReviewService.shouldPrompt(
+          hasReviewed: true,
+          totalSaves: 20,
+          savesAtLastPrompt: 0,
+          lastPromptAt: null,
+          now: base,
+        ),
+        isFalse,
+      );
+      expect(
+        ReviewService.shouldPrompt(
+          hasReviewed: false,
+          totalSaves: 10,
+          savesAtLastPrompt: 3,
+          lastPromptAt: base,
+          now: base.add(const Duration(days: 10)),
+        ),
+        isFalse,
+      );
+      expect(
+        ReviewService.shouldPrompt(
+          hasReviewed: false,
+          totalSaves: 8,
+          savesAtLastPrompt: 3,
+          lastPromptAt: base,
+          now: base.add(const Duration(days: 14)),
+        ),
+        isTrue,
+      );
+    });
   });
 
   group('Widget smoke tests', () {
@@ -313,9 +376,89 @@ void main() {
         scrollable: verticalSheetList,
       );
       expect(find.text('対戦相手ごとの収支内訳'), findsOneWidget);
+
+      // Verify Mahjong direct net input & removable rank chips
+      await tester.scrollUntilVisible(
+        find.text('今日の収支'),
+        -250,
+        scrollable: verticalSheetList,
+      );
+      expect(find.text('今日の収支'), findsOneWidget);
+      expect(find.text('投資'), findsNothing);
+
+      // Enter a venue in Mahjong, then switch to Poker and confirm reset
+      final venueField = find.descendant(
+        of: sheetFinder,
+        matching: find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.hintText == '会場名を入力',
+        ),
+      );
+      await tester.scrollUntilVisible(
+        venueField,
+        180,
+        scrollable: verticalSheetList,
+      );
+      await tester.enterText(venueField, '渋谷の雀荘A');
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        mahjongChip,
+        -250,
+        scrollable: verticalSheetList,
+      );
+      final pokerChip = find.descendant(
+        of: sheetFinder,
+        matching: find.text('ポーカー'),
+      );
+      await tester.scrollUntilVisible(
+        pokerChip,
+        180,
+        scrollable: categoryRow,
+      );
+      await tester.tap(pokerChip);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        venueField,
+        180,
+        scrollable: verticalSheetList,
+      );
+      final pokerVenueWidget = tester.widget<TextField>(venueField);
+      expect(pokerVenueWidget.controller?.text, isEmpty);
+
+      // Switch back to Mahjong and verify adding/clearing rank chips
+      await tester.scrollUntilVisible(
+        pokerChip,
+        -250,
+        scrollable: verticalSheetList,
+      );
+      await tester.scrollUntilVisible(
+        mahjongChip,
+        -180,
+        scrollable: categoryRow,
+      );
+      await tester.tap(mahjongChip);
+      await tester.pumpAndSettle();
+
+      final rank1Btn = find.descendant(
+        of: sheetFinder,
+        matching: find.text('1位'),
+      );
+      await tester.scrollUntilVisible(
+        rank1Btn,
+        240,
+        scrollable: verticalSheetList,
+      );
+      await tester.tap(rank1Btn);
+      await tester.pumpAndSettle();
+      expect(find.text('1半荘: 1位'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('ranks-clear-btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('1半荘: 1位'), findsNothing);
     });
 
-    testWidgets('supports dark mode and English locale switch in Settings',
+    testWidgets('supports dark mode, free Face ID, review row, and English locale in Settings',
         (tester) async {
       tester.view.physicalSize = const Size(430, 932);
       tester.view.devicePixelRatio = 1.0;
@@ -345,6 +488,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('外観テーマ'), findsOneWidget);
+      expect(find.text('アプリをレビューして応援する'), findsOneWidget);
+      // Only CSV export should carry the Pro badge (not Face ID)
+      expect(find.text('Pro'), findsOneWidget);
 
       // Switch to dark mode
       await tester.tap(find.text('ダーク'));

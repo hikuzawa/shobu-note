@@ -13,6 +13,7 @@ import '../services/csv_service.dart';
 import '../services/native_bridge.dart';
 import '../services/pro_controller.dart';
 import '../services/record_store.dart';
+import '../services/review_service.dart';
 import '../theme/app_theme.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -31,7 +32,12 @@ class SettingsScreen extends StatelessWidget {
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
           autofocus: true,
+          onSubmitted: (raw) {
+            final val = int.tryParse(raw.replaceAll(',', '').trim()) ?? 0;
+            Navigator.pop(ctx, val);
+          },
           decoration: InputDecoration(
             prefixText: '${l10n.currencySymbol(store.defaultCurrency)} ',
             helperText: l10n.isEn ? 'Set 0 to hide guardrail' : '0 で非表示',
@@ -201,14 +207,9 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _toggleFaceId(
     BuildContext context,
     RecordStore store,
-    ProController pro,
     AppL10n l10n,
     bool value,
   ) async {
-    if (value && !pro.isPro) {
-      await _showProSheet(context, pro, l10n);
-      return;
-    }
     if (value) {
       final ok = await NativeBridge.authenticate(reason: l10n.lockedSubtitle);
       if (!ok) return;
@@ -496,33 +497,23 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 Divider(color: c.border, height: 1, indent: 14, endIndent: 14),
 
-                // Face ID Lock
+                // Face ID Lock (free for all users)
                 SwitchListTile(
                   dense: true,
                   value: store.faceIdEnabled,
                   activeTrackColor: c.primary,
-                  title: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          l10n.faceIdLabel,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: c.textPrimary,
-                          ),
-                        ),
-                      ),
-                      if (!pro.isPro) ...[
-                        const SizedBox(width: 6),
-                        _ProBadge(c: c),
-                      ],
-                    ],
+                  title: Text(
+                    l10n.faceIdLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
                   ),
-                  onChanged: (v) => _toggleFaceId(context, store, pro, l10n, v),
+                  onChanged: (v) => _toggleFaceId(context, store, l10n, v),
                 ),
                 Divider(color: c.border, height: 1, indent: 14, endIndent: 14),
 
@@ -625,6 +616,34 @@ class SettingsScreen extends StatelessWidget {
                     color: c.textSecondary,
                   ),
                   onTap: () => _importCsv(context, store, l10n),
+                ),
+                Divider(color: c.border, height: 1, indent: 14, endIndent: 14),
+
+                // Rate / Review App
+                ListTile(
+                  dense: true,
+                  leading: Icon(
+                    Icons.star_outline_rounded,
+                    size: 20,
+                    color: c.primary,
+                  ),
+                  title: Text(
+                    l10n.rateAppLabel,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: c.textPrimary,
+                    ),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right,
+                    size: 18,
+                    color: c.textSecondary,
+                  ),
+                  onTap: ReviewService.openStoreReview,
                 ),
               ],
             ),
