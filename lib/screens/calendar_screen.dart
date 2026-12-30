@@ -10,11 +10,15 @@ class CalendarScreen extends StatefulWidget {
   const CalendarScreen({
     super.key,
     required this.selectedMonth,
+    required this.selectedDay,
+    required this.onSelectDay,
     required this.onChangeMonth,
     required this.onOpenEntry,
   });
 
   final DateTime selectedMonth;
+  final DateTime selectedDay;
+  final ValueChanged<DateTime> onSelectDay;
   final ValueChanged<DateTime> onChangeMonth;
   final ValueChanged<PlayRecord?> onOpenEntry;
 
@@ -24,7 +28,6 @@ class CalendarScreen extends StatefulWidget {
 
 class _CalendarScreenState extends State<CalendarScreen> {
   GameCategory? _filter;
-  DateTime _selectedDay = DateTime.now();
 
   @override
   Widget build(BuildContext context) {
@@ -51,9 +54,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final leadingBlanks = firstOfMonth.weekday - 1; // Mon=0..Sun=6
     final totalCells = ((leadingBlanks + daysInMonth + 6) ~/ 7) * 7;
 
-    final activeDay = (_selectedDay.year == year && _selectedDay.month == month)
-        ? _selectedDay
-        : DateTime(year, month, 1);
+    final activeDay =
+        (widget.selectedDay.year == year && widget.selectedDay.month == month)
+            ? widget.selectedDay
+            : DateTime(year, month, 1);
     final dayRecords = store.recordsForDay(activeDay, filter: _filter);
     final dayTotal = store.totalNet(dayRecords);
 
@@ -209,8 +213,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       final net = dayNets[dayNum];
                       final isSelected = activeDay.day == dayNum;
                       return InkWell(
-                        onTap: () => setState(
-                          () => _selectedDay = DateTime(year, month, dayNum),
+                        onTap: () => widget.onSelectDay(
+                          DateTime(year, month, dayNum),
                         ),
                         borderRadius: BorderRadius.circular(10),
                         child: Container(

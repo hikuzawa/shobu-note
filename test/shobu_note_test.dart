@@ -456,6 +456,58 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('ranks-clear-btn')));
       await tester.pumpAndSettle();
       expect(find.text('1半荘: 1位'), findsNothing);
+
+      // Verify universal duration field is available in Mahjong too
+      final durationField = find.byKey(const ValueKey('duration-hours-field'));
+      await tester.scrollUntilVisible(
+        durationField,
+        240,
+        scrollable: verticalSheetList,
+      );
+      expect(durationField, findsOneWidget);
+      await tester.enterText(durationField, '2.0');
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('calendar selected day propagates into EntrySheet date',
+        (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final store = RecordStore();
+      await store.init();
+      await store.setLocaleCode('ja');
+      final catalog = CatalogService();
+      await catalog.init();
+      final pro = ProController(enableStoreListener: false);
+      await pro.init();
+
+      await tester.pumpWidget(
+        ShobuNoteApp(
+          store: store,
+          catalog: catalog,
+          pro: pro,
+          enableAds: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('カレンダー'));
+      await tester.pumpAndSettle();
+
+      final targetDay = DateTime.now().day == 15 ? 10 : 15;
+      final dayStr = targetDay.toString();
+      await tester.tap(find.text(dayStr).first);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+
+      final paddedDay = dayStr.padLeft(2, '0');
+      expect(find.textContaining('/$paddedDay ('), findsOneWidget);
+      expect(find.byKey(const ValueKey('duration-hours-field')), findsOneWidget);
     });
 
     testWidgets('supports dark mode, free Face ID, review row, and English locale in Settings',

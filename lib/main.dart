@@ -97,6 +97,7 @@ class _MainShell extends StatefulWidget {
 class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
   int _tabIndex = 0;
   DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime _selectedDay = DateTime.now();
   bool _locked = false;
 
   @override
@@ -137,12 +138,30 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _openEntry(PlayRecord? existing) async {
+  void _changeMonth(DateTime m) {
+    final now = DateTime.now();
+    setState(() {
+      _selectedMonth = DateTime(m.year, m.month);
+      if (_selectedDay.year != m.year || _selectedDay.month != m.month) {
+        _selectedDay = (m.year == now.year && m.month == now.month)
+            ? now
+            : DateTime(m.year, m.month, 1);
+      }
+    });
+  }
+
+  Future<void> _openEntry(
+    PlayRecord? existing, {
+    DateTime? initialDate,
+  }) async {
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => EntrySheet(existing: existing),
+      builder: (_) => EntrySheet(
+        existing: existing,
+        initialDate: initialDate,
+      ),
     );
     if (saved == true && mounted) {
       final pro = context.read<ProController>();
@@ -180,14 +199,16 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
     final pages = [
       HomeScreen(
         selectedMonth: _selectedMonth,
-        onChangeMonth: (m) => setState(() => _selectedMonth = m),
+        onChangeMonth: _changeMonth,
         onOpenEntry: _openEntry,
         onSeeAllAnalytics: () => setState(() => _tabIndex = 2),
         onToggleTheme: _toggleLightDark,
       ),
       CalendarScreen(
         selectedMonth: _selectedMonth,
-        onChangeMonth: (m) => setState(() => _selectedMonth = m),
+        selectedDay: _selectedDay,
+        onSelectDay: (d) => setState(() => _selectedDay = d),
+        onChangeMonth: _changeMonth,
         onOpenEntry: _openEntry,
       ),
       AnalyticsScreen(anchorMonth: _selectedMonth),
@@ -198,7 +219,10 @@ class _MainShellState extends State<_MainShell> with WidgetsBindingObserver {
       body: IndexedStack(index: _tabIndex, children: pages),
       floatingActionButton: _tabIndex <= 1
           ? FloatingActionButton.extended(
-              onPressed: () => _openEntry(null),
+              onPressed: () => _openEntry(
+                null,
+                initialDate: _tabIndex == 1 ? _selectedDay : null,
+              ),
               backgroundColor: c.primary,
               foregroundColor: Colors.white,
               elevation: 2,

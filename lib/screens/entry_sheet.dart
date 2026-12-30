@@ -44,10 +44,12 @@ class EntrySheet extends StatefulWidget {
     super.key,
     this.existing,
     this.initialCategory,
+    this.initialDate,
   });
 
   final PlayRecord? existing;
   final GameCategory? initialCategory;
+  final DateTime? initialDate;
 
   @override
   State<EntrySheet> createState() => _EntrySheetState();
@@ -100,7 +102,7 @@ class _EntrySheetState extends State<EntrySheet> {
     super.initState();
     final store = context.read<RecordStore>();
     final ex = widget.existing;
-    _date = ex?.date ?? DateTime.now();
+    _date = ex?.date ?? widget.initialDate ?? DateTime.now();
     _category = ex?.category ??
         widget.initialCategory ??
         store.visibleCategories(isEnglish: store.localeCode == 'en').first;
@@ -874,6 +876,25 @@ class _EntrySheetState extends State<EntrySheet> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          TextField(
+                            key: const ValueKey('duration-hours-field'),
+                            controller: _durationCtrl,
+                            keyboardType:
+                                const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            textInputAction: TextInputAction.done,
+                            onChanged: (_) => setState(() {}),
+                            decoration: InputDecoration(
+                              labelText: l10n.durationHours,
+                              hintText: l10n.isEn ? 'e.g. 2.5' : '例: 2.5',
+                              prefixIcon: const Icon(
+                                Icons.schedule_outlined,
+                                size: 19,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
                           Text(
                             l10n.memoLabel,
                             maxLines: 1,
@@ -1065,7 +1086,10 @@ class _EntrySheetState extends State<EntrySheet> {
     double? hourly,
   ) {
     final base = l10n.formatSigned(_net, currency: currency);
-    if (_category.isPoker && hourly != null) {
+    if (roi != null && hourly != null) {
+      return '$base (${roi.toStringAsFixed(0)}% · ${l10n.formatSigned(hourly.round(), currency: currency)}/h)';
+    }
+    if (hourly != null) {
       return '$base (${l10n.formatSigned(hourly.round(), currency: currency)}/h)';
     }
     if (roi != null) {
@@ -1210,20 +1234,10 @@ class _EntrySheetState extends State<EntrySheet> {
                   child: TextField(
                     controller: _machineNumberCtrl,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
                     decoration: InputDecoration(
                       labelText: l10n.isEn ? 'Seat #' : '台番号',
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _durationCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(labelText: l10n.durationHours),
                   ),
                 ),
               ],
@@ -1667,23 +1681,10 @@ class _EntrySheetState extends State<EntrySheet> {
                   child: TextField(
                     controller: _rebuyCtrl,
                     keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
                     decoration: InputDecoration(
                       labelText: l10n.rebuysLabel,
                       hintText: '0',
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _durationCtrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                      labelText: l10n.durationHours,
-                      hintText: '3.0',
                     ),
                   ),
                 ),
