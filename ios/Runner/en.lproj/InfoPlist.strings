@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "PlayLedger";
+"CFBundleName" = "PlayLedger";
+"NSLocationWhenInUseUsageDescription" = "Used only when requested to suggest nearby venues and racecourses when logging a session. Location data is never stored on any server.";
+"NSFaceIDUsageDescription" = "Used to unlock your private ledger with Face ID when App Lock is enabled.";
+"NSCameraUsageDescription" = "Used to take photos of receipts or result screens and save them locally on your device.";
+"NSPhotoLibraryUsageDescription" = "Used to attach receipt or result screen photos to entries locally on your device.";
+"NSUserTrackingUsageDescription" = "Used to show more relevant ads so the app can remain free. Even if you decline, all ledger and analytics features remain fully available.";

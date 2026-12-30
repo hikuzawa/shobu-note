@@ -1,0 +1,7 @@
+"CFBundleDisplayName" = "勝負ノート";
+"CFBundleName" = "勝負ノート";
+"NSLocationWhenInUseUsageDescription" = "記録入力時に現在地から近くの会場・店舗を候補表示するためだけに使用します。位置情報はサーバーに送信されません。";
+"NSFaceIDUsageDescription" = "アプリロック有効時に勝負ノートの収支記録をロック解除するために使用します。";
+"NSCameraUsageDescription" = "データパネルやレシート・投票画面の写真を撮影して端末内に保存するために使用します。";
+"NSPhotoLibraryUsageDescription" = "レシートや結果画面の写真を記録に添付して端末内に保存するために使用します。";
+"NSUserTrackingUsageDescription" = "アプリの無料提供を継続するため、関連性の高い広告を表示する目的で使用されます。許可しない場合もすべての収支記録・分析機能をご利用いただけます。";

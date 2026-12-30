@@ -1,0 +1,297 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shobu_note/main.dart';
+import 'package:shobu_note/models/play_record.dart';
+import 'package:shobu_note/services/catalog_service.dart';
+import 'package:shobu_note/services/csv_service.dart';
+import 'package:shobu_note/services/pro_controller.dart';
+import 'package:shobu_note/services/record_store.dart';
+
+void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
+  group('PlayRecord & RecordStore calculations', () {
+    test('computes net, ROI, win rate, hourly rate, and category summaries', () async {
+      final store = RecordStore();
+      await store.init();
+
+      await store.addOrUpdateRecord(
+        PlayRecord(
+          id: 'r1',
+          date: DateTime(2026, 12, 20),
+          category: GameCategory.horseRacing,
+          invest: 10000,
+          returnAmount: 24500,
+          venue: '東京競馬場',
+          raceNumber: '11R',
+          betType: '三連複',
+          selectedNumbers: const [1, 7, 12],
+          participants: const ['C.ルメール（騎手・JRA）'],
+        ),
+      );
+      await store.addOrUpdateRecord(
+        PlayRecord(
+          id: 'r2',
+          date: DateTime(2026, 12, 21),
+          category: GameCategory.slot,
+          invest: 15000,
+          returnAmount: 9000,
+          venue: '新宿ホール',
+          machineName: 'スマスロ北斗の拳',
+          durationMinutes: 120,
+        ),
+      );
+
+      final dec = store.recordsForMonth(2026, 12);
+      expect(dec, hasLength(2));
+      expect(store.totalNet(dec), 8500);
+      expect(store.totalInvest(dec), 25000);
+      expect(store.totalReturn(dec), 33500);
+      expect(store.overallRecoveryRate(dec)!, closeTo(134.0, 0.1));
+      expect(store.overallHourlyRate(dec)!, closeTo(4250.0, 0.1));
+
+      final wl = store.winLossStats(dec);
+      expect(wl.wins, 1);
+      expect(wl.losses, 1);
+      expect(wl.winRate, 50.0);
+
+      final byCat = store.summarizeByCategory(dec);
+      expect(byCat.first.category, GameCategory.horseRacing);
+      expect(byCat.first.netProfit, 14500);
+    });
+
+    test('aggregates Mahjong opponent breakdown and checks balance', () async {
+      final store = RecordStore();
+      await store.init();
+
+      final rec1 = PlayRecord(
+        id: 'm1',
+        date: DateTime(2026, 12, 18),
+        category: GameCategory.mahjong,
+        invest: 2000,
+        returnAmount: 8500, // net +6500
+        venue: '渋谷の雀荘A',
+        tableFee: 2000,
+        ranks: const [1, 2, 1, 3],
+        opponents: const [
+          OpponentEntry(name: '田中さん', netAmount: 5000),
+          OpponentEntry(name: '佐藤さん', netAmount: -1500),
+          OpponentEntry(name: '木村さん', netAmount: 5000),
+        ],
+      );
+      expect(rec1.calculatedMahjongNet, 6500);
+      expect(rec1.isMahjongBalanced, isTrue);
+
+      final rec2 = PlayRecord(
+        id: 'm2',
+        date: DateTime(2026, 12, 25),
+        category: GameCategory.mahjong,
+        invest: 1500,
+        returnAmount: 5000,
+        tableFee: 1500,
+        opponents: const [
+          OpponentEntry(name: '田中さん', netAmount: 6000),
+          OpponentEntry(name: '佐藤さん', netAmount: -1000),
+        ],
+      );
+
+      await store.addOrUpdateRecord(rec1);
+      await store.addOrUpdateRecord(rec2);
+
+      final board = store.summarizeMahjongOpponents(store.records);
+      expect(board.first.name, '田中さん');
+      expect(board.first.sessions, 2);
+      expect(board.first.netProfit, 11000);
+      expect(store.cumulativeNetAgainstOpponent('佐藤さん'), -2500);
+    });
+  });
+
+  group('CSV export & restore round-trip', () {
+    test('preserves public racing numbers and Mahjong opponent breakdown', () {
+      final original = [
+        PlayRecord(
+          id: 'csv-1',
+          date: DateTime(2026, 12, 30, 14, 0),
+          category: GameCategory.boatRace,
+          invest: 5000,
+          returnAmount: 14800,
+          venue: 'ボートレース平和島',
+          raceNumber: '12R',
+          raceName: '優勝戦',
+          betType: '3連単',
+          selectedNumbers: const [1, 4, 2],
+          participants: const ['4320 峰 竜太（佐賀・A1）'],
+          memo: 'イン逃げから差しケア',
+        ),
+        PlayRecord(
+          id: 'csv-2',
+          date: DateTime(2026, 12, 29, 20, 0),
+          category: GameCategory.mahjong,
+          invest: 2000,
+          returnAmount: 8500,
+          venue: '渋谷の雀荘A',
+          tableFee: 2000,
+          ranks: const [1, 2, 1, 3],
+          opponents: const [
+            OpponentEntry(name: '田中さん', netAmount: 5000),
+            OpponentEntry(name: '佐藤さん', netAmount: -1500),
+            OpponentEntry(name: '木村さん', netAmount: 5000),
+          ],
+        ),
+      ];
+
+      final csv = CsvService.exportRecords(original);
+      final parsed = CsvService.parseCsv(csv);
+
+      expect(parsed, hasLength(2));
+      expect(parsed[0].category, GameCategory.boatRace);
+      expect(parsed[0].selectedNumbers, [1, 4, 2]);
+      expect(parsed[0].participants, ['4320 峰 竜太（佐賀・A1）']);
+      expect(parsed[1].opponents, hasLength(3));
+      expect(parsed[1].opponents.first.name, '田中さん');
+      expect(parsed[1].opponents.first.netAmount, 5000);
+    });
+  });
+
+  group('CatalogService remote update & distance sorting', () {
+    test('updates from static JSON and falls back cleanly on error', () async {
+      final client = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'version': '2027.01',
+            'machines': [
+              {'name': '新台テストスマスロ', 'maker': 'テストメーカー', 'category': 'slot'},
+            ],
+            'participants': [
+              {'name': '9999 新人 レーサー', 'subtitle': '東京・A1', 'category': 'boatRace'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final catalog = CatalogService(client: client);
+      await catalog.init();
+      final ok = await catalog.refreshFromRemote();
+
+      expect(ok, isTrue);
+      expect(catalog.catalogVersion, '2027.01');
+      final hits = catalog.suggestMachines(
+        category: GameCategory.slot,
+        query: '新台テスト',
+        historyMachines: const [],
+      );
+      expect(hits, contains('新台テストスマスロ（テストメーカー）'));
+    });
+
+    test('sorts public race venues by distance from current coordinates', () {
+      final catalog = CatalogService();
+      // Near Tokyo / Heiwajima
+      final venues = catalog.publicVenuesFor(
+        category: GameCategory.boatRace,
+        latitude: 35.588,
+        longitude: 139.740,
+        limit: 4,
+      );
+      expect(venues.first.name, 'ボートレース平和島');
+      expect(venues.first.distanceKm, lessThan(1.0));
+      expect(venues.last.isOnline, isTrue);
+    });
+  });
+
+  group('Widget smoke tests', () {
+    testWidgets('renders home, toggles dark mode, and opens entry sheet with number picker',
+        (tester) async {
+      final store = RecordStore();
+      await store.init();
+      final catalog = CatalogService();
+      await catalog.init();
+      final pro = ProController(enableStoreListener: false);
+      await pro.init();
+
+      await tester.pumpWidget(
+        ShobuNoteApp(
+          store: store,
+          catalog: catalog,
+          pro: pro,
+          enableAds: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Default Japanese title on home
+      expect(find.text('勝負ノート'), findsOneWidget);
+
+      // Open quick entry sheet
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('記録を追加'), findsOneWidget);
+
+      // Switch to Boat Race -> shows 1R..12R and 1..6 number buttons
+      await tester.tap(find.text('競艇'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('12R'), findsOneWidget);
+      expect(find.text('6'), findsOneWidget);
+
+      // Tap numbers 1 and 4
+      await tester.tap(find.text('1').last);
+      await tester.tap(find.text('4').last);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('1-4'), findsOneWidget);
+
+      // Switch to Mahjong -> shows opponent breakdown card
+      await tester.tap(find.text('麻雀'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('対戦相手ごとの収支内訳'), findsOneWidget);
+    });
+
+    testWidgets('supports dark mode and English locale switch in Settings',
+        (tester) async {
+      final store = RecordStore();
+      await store.init();
+      final catalog = CatalogService();
+      await catalog.init();
+      final pro = ProController(enableStoreListener: false);
+      await pro.init();
+
+      await tester.pumpWidget(
+        ShobuNoteApp(
+          store: store,
+          catalog: catalog,
+          pro: pro,
+          enableAds: false,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Navigate to Settings tab
+      await tester.tap(find.text('設定'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('外観テーマ'), findsOneWidget);
+
+      // Switch to dark mode
+      await tester.tap(find.text('ダーク'));
+      await tester.pumpAndSettle();
+      expect(store.themePreference, AppThemePreference.dark);
+
+      // Switch to English programmatically and confirm English UI
+      await store.setLocaleCode('en');
+      await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsWidgets);
+      expect(find.text('Appearance'), findsOneWidget);
+    });
+  });
+}

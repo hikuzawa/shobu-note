@@ -1,0 +1,46 @@
+name: shobu_note
+description: "勝負ノート（PlayLedger）— 公営競技・パチスロ・麻雀・ポーカーを1つにまとめる完全ローカル収支ノート"
+publish_to: "none"
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+  provider: ^6.1.5+1
+  shared_preferences: ^2.5.4
+  intl: ^0.20.2
+  http: ^1.6.0
+  share_plus: ^12.0.1
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  file_picker: ^10.3.8
+  csv: ^6.0.0
+  image_picker: ^1.2.3
+  google_mobile_ads: ^5.1.0
+  app_tracking_transparency: ^2.0.6+1
+  in_app_purchase: ^3.2.3
+  in_app_review: ^2.0.10
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/icon.png
+
+flutter_launcher_icons:
+  ios: true
+  android: false
+  remove_alpha_ios: true
+  image_path: "assets/icon.png"
