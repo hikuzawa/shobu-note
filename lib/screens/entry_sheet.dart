@@ -1399,9 +1399,9 @@ class _EntrySheetState extends State<EntrySheet> {
                   controller: row.amountCtrl,
                   keyboardType: TextInputType.number,
                   onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
+                  decoration: const InputDecoration(
                     hintText: '0',
-                    contentPadding: const EdgeInsets.symmetric(
+                    contentPadding: EdgeInsets.symmetric(
                       horizontal: 8,
                       vertical: 8,
                     ),

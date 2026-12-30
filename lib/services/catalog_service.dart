@@ -224,9 +224,9 @@ class CatalogService extends ChangeNotifier {
             distanceKm: haversineKm(latitude, longitude, v.latitude, v.longitude),
           ),
       ]..sort((a, b) => (a.distanceKm ?? 9999).compareTo(b.distanceKm ?? 9999));
-      options.addAll(scored.take(math.max(1, limit - online.length)));
+      options.addAll(scored.take(math.max<int>(1, limit - online.length)));
     } else {
-      for (final v in physical.take(math.max(1, limit - online.length))) {
+      for (final v in physical.take(math.max<int>(1, limit - online.length))) {
         options.add(NearbyVenueOption(name: v.name));
       }
     }

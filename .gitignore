@@ -11,8 +11,8 @@ coverage/
 .env.*
 !.env.example
 secrets/
-data/
-.data/
+/data/
+/.data/
 logs/
 .venv/
 node_modules/
