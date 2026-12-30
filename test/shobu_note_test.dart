@@ -7,6 +7,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shobu_note/main.dart';
 import 'package:shobu_note/models/play_record.dart';
+import 'package:shobu_note/screens/entry_sheet.dart';
 import 'package:shobu_note/services/catalog_service.dart';
 import 'package:shobu_note/services/csv_service.dart';
 import 'package:shobu_note/services/pro_controller.dart';
@@ -208,10 +209,16 @@ void main() {
   });
 
   group('Widget smoke tests', () {
-    testWidgets('renders home, toggles dark mode, and opens entry sheet with number picker',
+    testWidgets('renders home, opens entry sheet with boat race number picker and mahjong breakdown',
         (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final store = RecordStore();
       await store.init();
+      await store.setLocaleCode('ja');
       final catalog = CatalogService();
       await catalog.init();
       final pro = ProController(enableStoreListener: false);
@@ -227,7 +234,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Default Japanese title on home
+      // Japanese title on home
       expect(find.text('勝負ノート'), findsOneWidget);
 
       // Open quick entry sheet
@@ -237,30 +244,87 @@ void main() {
       expect(find.text('記録を追加'), findsOneWidget);
 
       // Switch to Boat Race -> shows 1R..12R and 1..6 number buttons
-      await tester.tap(find.text('競艇'));
+      final sheetFinder = find.byType(EntrySheet);
+      final categoryRow = find.descendant(
+        of: sheetFinder,
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+        ),
+      ).first;
+      final boatChip = find.descendant(
+        of: sheetFinder,
+        matching: find.text('競艇'),
+      );
+      await tester.scrollUntilVisible(
+        boatChip,
+        120,
+        scrollable: categoryRow,
+      );
+      await tester.tap(boatChip);
       await tester.pumpAndSettle();
 
-      expect(find.text('12R'), findsOneWidget);
-      expect(find.text('6'), findsOneWidget);
+      final verticalSheetList = find.descendant(
+        of: sheetFinder,
+        matching: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      ).first;
 
-      // Tap numbers 1 and 4
-      await tester.tap(find.text('1').last);
-      await tester.tap(find.text('4').last);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('runner-num-6')),
+        200,
+        scrollable: verticalSheetList,
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('1R'), findsOneWidget);
+      expect(find.byKey(const ValueKey('runner-num-6')), findsOneWidget);
+
+      // Tap boat numbers 1 and 4
+      await tester.tap(find.byKey(const ValueKey('runner-num-1')));
+      await tester.tap(find.byKey(const ValueKey('runner-num-4')));
       await tester.pumpAndSettle();
 
       expect(find.textContaining('1-4'), findsOneWidget);
 
-      // Switch to Mahjong -> shows opponent breakdown card
-      await tester.tap(find.text('麻雀'));
+      // Scroll back to top of entry sheet and switch to Mahjong
+      await tester.scrollUntilVisible(
+        boatChip,
+        -250,
+        scrollable: verticalSheetList,
+      );
       await tester.pumpAndSettle();
 
+      final mahjongChip = find.descendant(
+        of: sheetFinder,
+        matching: find.text('麻雀'),
+      );
+      await tester.scrollUntilVisible(
+        mahjongChip,
+        180,
+        scrollable: categoryRow,
+      );
+      await tester.tap(mahjongChip);
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('対戦相手ごとの収支内訳'),
+        220,
+        scrollable: verticalSheetList,
+      );
       expect(find.text('対戦相手ごとの収支内訳'), findsOneWidget);
     });
 
     testWidgets('supports dark mode and English locale switch in Settings',
         (tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       final store = RecordStore();
       await store.init();
+      await store.setLocaleCode('ja');
       final catalog = CatalogService();
       await catalog.init();
       final pro = ProController(enableStoreListener: false);

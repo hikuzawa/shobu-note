@@ -241,6 +241,7 @@ class NumberBetPicker extends StatelessWidget {
         : palette.fg;
 
     return InkWell(
+      key: ValueKey('runner-num-$number'),
       onTap: () => onToggleNumber(number),
       borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
