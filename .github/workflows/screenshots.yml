@@ -1,0 +1,62 @@
+name: Capture Store Screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.9'
+          channel: stable
+          cache: true
+
+      - name: Install Japanese fonts and Pillow
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/fonts
+          curl -fsSL -o /tmp/fonts/NotoSansJP-Regular.ttf "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/JP/NotoSansJP-Regular.otf" || \
+            curl -fsSL -o /tmp/fonts/NotoSansJP-Regular.ttf "https://github.com/google/fonts/raw/main/ofl/notosansjp/NotoSansJP%5Bwght%5D.ttf"
+          curl -fsSL -o /tmp/fonts/NotoSansJP-Bold.ttf "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/JP/NotoSansJP-Bold.otf" || true
+          ls -lh /tmp/fonts/
+          pip3 install --quiet pillow
+
+      - name: Flutter pub get
+        run: flutter pub get
+
+      - name: Render golden store screenshots (1290x2796)
+        env:
+          FLUTTER_ROOT: ${{ env.FLUTTER_ROOT }}
+        run: flutter test --update-goldens tool/screenshots/capture_store_screenshots_test.dart
+
+      - name: Convert PNGs to opaque 8-bit RGB
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          root = Path('tool/screenshots/out')
+          for p in sorted(root.rglob('*.png')):
+              img = Image.open(p)
+              if img.mode != 'RGB':
+                  bg = Image.new('RGB', img.size, (247, 248, 250))
+                  if img.mode in ('RGBA', 'LA'):
+                      bg.paste(img, mask=img.split()[-1])
+                  else:
+                      bg.paste(img.convert('RGB'))
+                  img = bg
+              img.save(p, 'PNG', optimize=True)
+              print(p, img.size, img.mode)
+          PY
+
+      - name: Upload screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: shobu-note-screenshots
+          path: tool/screenshots/out/
+          retention-days: 7
