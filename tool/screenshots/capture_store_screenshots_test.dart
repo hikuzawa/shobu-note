@@ -329,62 +329,33 @@ void main() {
     Navigator.of(tester.element(find.text('購入を復元する'))).pop();
     await tester.pumpAndSettle();
 
-    // 6. Entry sheet (Mahjong — scoped inside EntrySheet!)
+    // 6. Entry sheet (Mahjong — open with realistic sample record, zero scroll flake!)
     await tester.tap(find.text('ホーム'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FloatingActionButton));
-    await tester.pumpAndSettle();
-
-    final sheet = find.byType(EntrySheet);
-    final categoryRow = find
-        .descendant(
-          of: sheet,
-          matching: find.byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
-          ),
-        )
-        .first;
-    final mahjongChip = find.descendant(
-      of: sheet,
-      matching: find.text('麻雀'),
-    );
-    await tester.scrollUntilVisible(mahjongChip, 160, scrollable: categoryRow);
-    await tester.tap(mahjongChip);
-    await tester.pumpAndSettle();
-
-    // Add 1 sample opponent and 2 finish ranks so the screen looks rich & authentic
-    await tester.tap(find.text('+ 相手を追加'));
-    await tester.pumpAndSettle();
-    final opName = find.descendant(
-      of: sheet,
-      matching: find.byWidgetPredicate(
-        (w) => w is TextField && w.decoration?.hintText == '相手の名前',
+    final ctxJa = tester.element(find.byType(FloatingActionButton));
+    showModalBottomSheet<void>(
+      context: ctxJa,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EntrySheet(
+        existing: PlayRecord(
+          id: 'preview-mj',
+          date: DateTime(DateTime.now().year, DateTime.now().month, 12, 19, 0),
+          category: GameCategory.mahjong,
+          invest: 2000,
+          returnAmount: 14500,
+          venue: '渋谷の雀荘A',
+          tableFee: 2000,
+          ranks: const [1, 2, 1, 1],
+          opponents: const [
+            OpponentEntry(name: '田中さん', netAmount: 8500),
+            OpponentEntry(name: '佐藤さん', netAmount: 6000),
+          ],
+          durationMinutes: 240,
+          memo: '押し引きが安定していた半荘',
+        ),
       ),
     );
-    if (opName.evaluate().isNotEmpty) {
-      await tester.enterText(opName.first, '田中さん');
-      await tester.pumpAndSettle();
-    }
-    final verticalList = find
-        .descendant(
-          of: sheet,
-          matching: find.byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          ),
-        )
-        .first;
-    final rank1 = find.descendant(of: sheet, matching: find.text('1位'));
-    await tester.scrollUntilVisible(rank1, 200, scrollable: verticalList);
-    await tester.tap(rank1);
-    await tester.tap(find.descendant(of: sheet, matching: find.text('2位')));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('今日の収支'),
-      -260,
-      scrollable: verticalList,
-    );
-    await tester.pumpAndSettle();
-    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -446,10 +417,31 @@ void main() {
       matchesGoldenFile('out/en-US/05_settings.png'),
     );
 
-    // 5. Entry sheet (Poker)
+    // 5. Entry sheet (Poker — rich sample record)
     await tester.tap(find.text('Home'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(FloatingActionButton));
+    final ctxEn = tester.element(find.byType(FloatingActionButton));
+    showModalBottomSheet<void>(
+      context: ctxEn,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => EntrySheet(
+        existing: PlayRecord(
+          id: 'preview-pk',
+          date: DateTime(DateTime.now().year, DateTime.now().month, 3, 20, 0),
+          category: GameCategory.poker,
+          invest: 300,
+          returnAmount: 780,
+          currency: 'USD',
+          venue: 'Downtown Poker Room',
+          pokerFormat: PokerFormat.cash,
+          blinds: '1/3',
+          durationMinutes: 240,
+          tableTags: const ['Loose Table'],
+          memo: 'Patient preflop range paid off',
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
