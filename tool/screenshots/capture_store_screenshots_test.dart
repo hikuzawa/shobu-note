@@ -5,14 +5,38 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shobu_note/main.dart';
 import 'package:shobu_note/models/play_record.dart';
 import 'package:shobu_note/screens/entry_sheet.dart';
+import 'package:shobu_note/screens/settings_screen.dart';
 import 'package:shobu_note/services/catalog_service.dart';
 import 'package:shobu_note/services/pro_controller.dart';
 import 'package:shobu_note/services/record_store.dart';
+import 'package:shobu_note/theme/app_theme.dart';
+
+ThemeData _screenshotTheme() {
+  final base = AppTheme.buildLight();
+  return base.copyWith(
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: ShobuColors.light.primary,
+        foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        textStyle: const TextStyle(
+          fontFamily: 'NotoSansJP',
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+        ),
+      ),
+    ),
+  );
+}
 
 Future<void> _loadFonts() async {
   // Load MaterialIcons so all Material icons render sharply in goldens.
@@ -326,40 +350,80 @@ void main() {
       matchesGoldenFile('out/ja/05_settings.png'),
     );
 
-    // 5. IAP Pro Review Sheet
+    // 5. IAP Pro Review Sheet (pump SettingsScreen with explicit NotoSansJP FilledButtonTheme)
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: store),
+          ChangeNotifierProvider.value(value: catalog),
+          ChangeNotifierProvider.value(value: pro),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: _screenshotTheme(),
+          locale: const Locale('ja'),
+          supportedLocales: const [Locale('ja'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: const Scaffold(body: SettingsScreen()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('勝負ノート Pro（買い切り）'));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('out/iap_review_pro.png'),
     );
-    Navigator.of(tester.element(find.text('購入を復元する'))).pop();
-    await tester.pumpAndSettle();
 
-    // 6. Entry sheet (Mahjong — open with realistic sample record, zero scroll flake!)
-    await tester.tap(find.text('ホーム'));
-    await tester.pumpAndSettle();
-    final ctxJa = tester.element(find.byType(FloatingActionButton));
-    showModalBottomSheet<void>(
-      context: ctxJa,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => EntrySheet(
-        existing: PlayRecord(
-          id: 'preview-mj',
-          date: DateTime(DateTime.now().year, DateTime.now().month, 12, 19, 0),
-          category: GameCategory.mahjong,
-          invest: 2000,
-          returnAmount: 14500,
-          venue: '渋谷の雀荘A',
-          tableFee: 2000,
-          ranks: const [1, 2, 1, 1],
-          opponents: const [
-            OpponentEntry(name: '田中さん', netAmount: 8500),
-            OpponentEntry(name: '佐藤さん', netAmount: 6000),
+    // 6. Entry sheet (Mahjong — open with explicit NotoSansJP FilledButtonTheme!)
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: store),
+          ChangeNotifierProvider.value(value: catalog),
+          ChangeNotifierProvider.value(value: pro),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: _screenshotTheme(),
+          locale: const Locale('ja'),
+          supportedLocales: const [Locale('ja'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
           ],
-          durationMinutes: 240,
-          memo: '押し引きが安定していた半荘',
+          home: Scaffold(
+            body: EntrySheet(
+              existing: PlayRecord(
+                id: 'preview-mj',
+                date: DateTime(
+                  DateTime.now().year,
+                  DateTime.now().month,
+                  12,
+                  19,
+                  0,
+                ),
+                category: GameCategory.mahjong,
+                invest: 2000,
+                returnAmount: 14500,
+                venue: '渋谷の雀荘A',
+                tableFee: 2000,
+                ranks: const [1, 2, 1, 1],
+                opponents: const [
+                  OpponentEntry(name: '田中さん', netAmount: 8500),
+                  OpponentEntry(name: '佐藤さん', netAmount: 6000),
+                ],
+                durationMinutes: 240,
+                memo: '押し引きが安定していた半荘',
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -424,28 +488,48 @@ void main() {
       matchesGoldenFile('out/en-US/05_settings.png'),
     );
 
-    // 5. Entry sheet (Poker — rich sample record)
-    await tester.tap(find.text('Home'));
-    await tester.pumpAndSettle();
-    final ctxEn = tester.element(find.byType(FloatingActionButton));
-    showModalBottomSheet<void>(
-      context: ctxEn,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => EntrySheet(
-        existing: PlayRecord(
-          id: 'preview-pk',
-          date: DateTime(DateTime.now().year, DateTime.now().month, 3, 20, 0),
-          category: GameCategory.poker,
-          invest: 300,
-          returnAmount: 780,
-          currency: 'USD',
-          venue: 'Downtown Poker Room',
-          pokerFormat: PokerFormat.cash,
-          blinds: '1/3',
-          durationMinutes: 240,
-          tableTags: const ['Loose Table'],
-          memo: 'Patient preflop range paid off',
+    // 5. Entry sheet (Poker — rich sample record with explicit NotoSansJP FilledButtonTheme)
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: store),
+          ChangeNotifierProvider.value(value: catalog),
+          ChangeNotifierProvider.value(value: pro),
+        ],
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: _screenshotTheme(),
+          locale: const Locale('en'),
+          supportedLocales: const [Locale('ja'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: Scaffold(
+            body: EntrySheet(
+              existing: PlayRecord(
+                id: 'preview-pk',
+                date: DateTime(
+                  DateTime.now().year,
+                  DateTime.now().month,
+                  3,
+                  20,
+                  0,
+                ),
+                category: GameCategory.poker,
+                invest: 300,
+                returnAmount: 780,
+                currency: 'USD',
+                venue: 'Downtown Poker Room',
+                pokerFormat: PokerFormat.cash,
+                blinds: '1/3',
+                durationMinutes: 240,
+                tableTags: const ['Loose Table'],
+                memo: 'Patient preflop range paid off',
+              ),
+            ),
+          ),
         ),
       ),
     );
