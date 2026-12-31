@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shobu_note/main.dart';
 import 'package:shobu_note/models/play_record.dart';
+import 'package:shobu_note/screens/entry_sheet.dart';
 import 'package:shobu_note/services/catalog_service.dart';
 import 'package:shobu_note/services/pro_controller.dart';
 import 'package:shobu_note/services/record_store.dart';
@@ -32,18 +33,21 @@ Future<void> _loadFonts() async {
     }
   }
 
-  // Load Noto Sans JP as Roboto (and default fallback) for crisp CJK rendering.
+  // Load Noto Sans JP across Roboto, Ahem (flutter_test fallback used by FilledButton),
+  // and NotoSansJP so ZERO tofu boxes ever appear in golden captures.
   final jpReg = File('/tmp/fonts/NotoSansJP-Regular.ttf');
   final jpBold = File('/tmp/fonts/NotoSansJP-Bold.ttf');
   if (jpReg.existsSync()) {
-    final roboto = FontLoader('Roboto')
-      ..addFont(Future.value(ByteData.sublistView(jpReg.readAsBytesSync())));
-    if (jpBold.existsSync()) {
-      roboto.addFont(
-        Future.value(ByteData.sublistView(jpBold.readAsBytesSync())),
-      );
+    final regBytes = jpReg.readAsBytesSync();
+    final boldBytes = jpBold.existsSync() ? jpBold.readAsBytesSync() : null;
+    for (final family in const ['Roboto', 'Ahem', 'NotoSansJP', '.SF UI Text', '.SF UI Display']) {
+      final loader = FontLoader(family)
+        ..addFont(Future.value(ByteData.sublistView(regBytes)));
+      if (boldBytes != null) {
+        loader.addFont(Future.value(ByteData.sublistView(boldBytes)));
+      }
+      await loader.load();
     }
-    await roboto.load();
   }
 }
 
@@ -289,8 +293,10 @@ void main() {
       matchesGoldenFile('out/ja/01_home.png'),
     );
 
-    // 2. Calendar
+    // 2. Calendar (select day 12 so the rich Boat Race card is visible)
     await tester.tap(find.text('カレンダー'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('12').first);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -323,20 +329,62 @@ void main() {
     Navigator.of(tester.element(find.text('購入を復元する'))).pop();
     await tester.pumpAndSettle();
 
-    // 6. Entry sheet (Mahjong)
+    // 6. Entry sheet (Mahjong — scoped inside EntrySheet!)
     await tester.tap(find.text('ホーム'));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
 
+    final sheet = find.byType(EntrySheet);
     final categoryRow = find
-        .byWidgetPredicate(
-          (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+        .descendant(
+          of: sheet,
+          matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+          ),
         )
         .first;
-    final mahjongChip = find.text('麻雀').last;
-    await tester.scrollUntilVisible(mahjongChip, 180, scrollable: categoryRow);
+    final mahjongChip = find.descendant(
+      of: sheet,
+      matching: find.text('麻雀'),
+    );
+    await tester.scrollUntilVisible(mahjongChip, 160, scrollable: categoryRow);
     await tester.tap(mahjongChip);
+    await tester.pumpAndSettle();
+
+    // Add 1 sample opponent and 2 finish ranks so the screen looks rich & authentic
+    await tester.tap(find.text('+ 相手を追加'));
+    await tester.pumpAndSettle();
+    final opName = find.descendant(
+      of: sheet,
+      matching: find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.hintText == '相手の名前',
+      ),
+    );
+    if (opName.evaluate().isNotEmpty) {
+      await tester.enterText(opName.first, '田中さん');
+      await tester.pumpAndSettle();
+    }
+    final verticalList = find
+        .descendant(
+          of: sheet,
+          matching: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          ),
+        )
+        .first;
+    final rank1 = find.descendant(of: sheet, matching: find.text('1位'));
+    await tester.scrollUntilVisible(rank1, 200, scrollable: verticalList);
+    await tester.tap(rank1);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('2位')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('今日の収支'),
+      -260,
+      scrollable: verticalList,
+    );
+    await tester.pumpAndSettle();
+    FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -372,8 +420,10 @@ void main() {
       matchesGoldenFile('out/en-US/01_home.png'),
     );
 
-    // 2. Calendar
+    // 2. Calendar (select day 3 so Poker card shows)
     await tester.tap(find.text('Calendar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3').first);
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
