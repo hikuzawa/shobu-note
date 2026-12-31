@@ -379,6 +379,8 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('out/iap_review_pro.png'),
     );
+    Navigator.of(tester.element(find.text('購入を復元する'))).pop();
+    await tester.pumpAndSettle();
 
     // 6. Entry sheet (Mahjong — open with explicit NotoSansJP FilledButtonTheme!)
     await tester.pumpWidget(
