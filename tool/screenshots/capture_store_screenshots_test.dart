@@ -33,14 +33,21 @@ Future<void> _loadFonts() async {
     }
   }
 
-  // Load Noto Sans JP across Roboto, Ahem (flutter_test fallback used by FilledButton),
-  // and NotoSansJP so ZERO tofu boxes ever appear in golden captures.
+  // Load Noto Sans JP across Roboto, FlutterTest, Ahem, and NotoSansJP
+  // so ZERO tofu boxes ever appear in golden captures (including FilledButton).
   final jpReg = File('/tmp/fonts/NotoSansJP-Regular.ttf');
   final jpBold = File('/tmp/fonts/NotoSansJP-Bold.ttf');
   if (jpReg.existsSync()) {
     final regBytes = jpReg.readAsBytesSync();
     final boldBytes = jpBold.existsSync() ? jpBold.readAsBytesSync() : null;
-    for (final family in const ['Roboto', 'Ahem', 'NotoSansJP', '.SF UI Text', '.SF UI Display']) {
+    for (final family in const [
+      'Roboto',
+      'FlutterTest',
+      'Ahem',
+      'NotoSansJP',
+      '.SF UI Text',
+      '.SF UI Display',
+    ]) {
       final loader = FontLoader(family)
         ..addFont(Future.value(ByteData.sublistView(regBytes)));
       if (boldBytes != null) {
